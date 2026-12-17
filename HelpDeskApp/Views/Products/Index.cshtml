@@ -1,0 +1,130 @@
+﻿@model IEnumerable<HelpDeskApp.Models.Product>
+
+@{
+    ViewData["Title"] = "Складской учёт";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Автоматизация складского учёта (Розница)</h2>
+    <a asp-action="Create" class="btn btn-primary">+ Приход нового товара</a>
+</div>
+
+<div class="row mb-4 text-center">
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body">
+                <h6 class="text-muted">Позиций (SKU)</h6>
+                <h3>@ViewBag.TotalPositions</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-primary">
+            <div class="card-body">
+                <h6 class="text-primary">Всего единиц товара</h6>
+                <h3>@ViewBag.TotalItems шт.</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-success">
+            <div class="card-body">
+                <h6 class="text-success">Стоимость склада</h6>
+                <h3>@(((decimal)ViewBag.TotalValue).ToString("N2")) ₽</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-danger">
+            <div class="card-body">
+                <h6 class="text-danger">Критичный остаток</h6>
+                <h3>@ViewBag.LowStockCount</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="row g-2 mb-4 align-items-center">
+    <div class="col-md-4">
+        <input type="text" name="searchString" value="@ViewBag.CurrentSearch" class="form-control" placeholder="Поиск по наименованию или артикулу..." />
+    </div>
+    <div class="col-md-3">
+        <select name="categoryId" class="form-select" asp-items="ViewBag.Categories">
+            <option value="0">Все категории</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="onlyLowStock" value="true" id="lowStockCheck" checked="@ViewBag.OnlyLowStock">
+            <label class="form-check-label" for="lowStockCheck">Заканчиваются</label>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <button type="submit" class="btn btn-outline-primary">Найти</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Сбросить</a>
+    </div>
+</form>
+
+<table class="table table-hover align-middle">
+    <thead class="table-dark">
+        <tr>
+            <th>Артикул</th>
+            <th>Наименование</th>
+            <th>Категория</th>
+            <th>Цена</th>
+            <th>Остаток</th>
+            <th>Сумма</th>
+            <th>Обновлено</th>
+            <th>Приход / Расход</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            var isLow = item.Quantity <= item.MinQuantity;
+            <tr class="@(isLow ? "table-danger" : "")">
+                <td><code>@item.Sku</code></td>
+                <td><strong>@item.Name</strong></td>
+                <td><span class="badge bg-secondary">@item.Category?.Name</span></td>
+                <td>@item.Price.ToString("N2") ₽</td>
+                <td>
+                    <span class="badge @(isLow ? "bg-danger" : "bg-success") fs-6">
+                        @item.Quantity шт.
+                    </span>
+                    @if (isLow)
+                    {
+                        <br /><small class="text-danger">Мин: @item.MinQuantity шт.</small>
+                    }
+                </td>
+                <td>@((item.Price * item.Quantity).ToString("N2")) ₽</td>
+                <td>
+                    <small>@item.UpdatedBy</small><br />
+                    <small class="text-muted">@item.UpdatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                </td>
+                <td>
+                    <div class="d-flex gap-1">
+                        <form asp-action="UpdateStock" method="post">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <input type="hidden" name="delta" value="1" />
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Приход +1">+1</button>
+                        </form>
+                        <form asp-action="UpdateStock" method="post">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <input type="hidden" name="delta" value="10" />
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Приход +10">+10</button>
+                        </form>
+                        <form asp-action="UpdateStock" method="post">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <input type="hidden" name="delta" value="-1" />
+                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Списание/продажа -1">-1</button>
+                        </form>
+                        <form asp-action="Delete" method="post" onsubmit="return confirm('Удалить товар со склада?');">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">X</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
